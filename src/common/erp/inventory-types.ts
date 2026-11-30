@@ -134,6 +134,10 @@ export interface StockDetailRow {
   purchase_price: number | null;
   sales_price: number | null;
   barcode: string | null;
+  /** Set when list scope is all stores. */
+  store_count?: number;
+  stock_value?: number;
+  scope?: "store" | "all";
 }
 
 export interface TransferStatementLine {

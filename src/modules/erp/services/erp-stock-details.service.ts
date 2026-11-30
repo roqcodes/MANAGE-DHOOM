@@ -10,21 +10,92 @@ import {
 } from "@/modules/erp/lib/resolve-store-product-pricing";
 import { resolveErpStoreId } from "@/modules/erp/services/store-context.service";
 
+type CatalogListRow = {
+  product_id: string;
+  product_name: string;
+  barcode: string | null;
+  central_stock: number | null;
+  store_stock: number;
+  purchase_price: number | null;
+  sales_price: number | null;
+  store_count: number | null;
+  stock_value: number | null;
+  total_count: number;
+};
+
 /** Per-store physical stock (product-level) + online variant stock summary. */
 export async function getStockDetails(input?: {
   storeId?: string;
+  allStores?: boolean;
+  search?: string;
   page?: number;
   limit?: number;
-}): Promise<{ data: StockDetailRow[]; total: number }> {
+}): Promise<{ data: StockDetailRow[]; total: number; scope: "store" | "all" }> {
   await requireAdminOrManagerProfile();
   const supabase = await createSupabaseServerClient();
-  const storeId = await resolveErpStoreId(input?.storeId);
-  if (!storeId) {
-    return { data: [], total: 0 };
-  }
   const page = input?.page ?? 0;
   const limit = input?.limit ?? 50;
   const from = page * limit;
+  const search = input?.search?.trim() || null;
+
+  const allStores = input?.allStores === true;
+  let storeId: string | null = null;
+  if (!allStores) {
+    storeId = await resolveErpStoreId(input?.storeId);
+    if (!storeId) {
+      return { data: [], total: 0, scope: "store" };
+    }
+  }
+
+  const { data: rpcRows, error: rpcError } = await (
+    supabase as unknown as {
+      rpc: (
+        fn: string,
+        args: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    }
+  ).rpc("erp_store_inventory_catalog_list", {
+    p_store_id: storeId,
+    p_search: search,
+    p_limit: limit,
+    p_offset: from,
+  });
+
+  if (!rpcError && rpcRows && Array.isArray(rpcRows)) {
+    const rows = rpcRows as CatalogListRow[];
+    const total = rows.length > 0 ? Number(rows[0]!.total_count) : 0;
+    const scope = allStores ? "all" : "store";
+    const data: StockDetailRow[] = rows.map((row) => ({
+      product_id: row.product_id,
+      variant_id: null,
+      product_name: row.product_name ?? "—",
+      variant_name: null,
+      central_stock: Number(row.central_stock ?? 0),
+      store_stock: Number(row.store_stock ?? 0),
+      purchase_price: row.purchase_price != null ? Number(row.purchase_price) : null,
+      sales_price: row.sales_price != null ? Number(row.sales_price) : null,
+      barcode: row.barcode,
+      store_count: row.store_count != null ? Number(row.store_count) : undefined,
+      stock_value: row.stock_value != null ? Number(row.stock_value) : undefined,
+      scope,
+    }));
+    return { data, total, scope };
+  }
+
+  if (rpcError) {
+    console.warn(
+      "erp_store_inventory_catalog_list failed, using legacy stock details:",
+      rpcError.message,
+    );
+  }
+
+  if (allStores) {
+    return { data: [], total: 0, scope: "all" };
+  }
+
+  if (!storeId) {
+    return { data: [], total: 0, scope: "store" };
+  }
 
   const { data: spiRows, error, count } = await supabase
     .from("store_product_inventory")
@@ -101,7 +172,7 @@ export async function getStockDetails(input?: {
     }
   }
 
-  const data: StockDetailRow[] = (spiRows ?? []).map((row) => {
+  let data: StockDetailRow[] = (spiRows ?? []).map((row) => {
     const product = productMap.get(row.product_id);
     const catalog = catalogPricingFromProductAndVariants(
       product?.product,
@@ -120,10 +191,20 @@ export async function getStockDetails(input?: {
       purchase_price: resolveStorePurchasePrice(storePurchase, catalog),
       sales_price: resolveStoreSalesPrice(storeSales, catalog),
       barcode: product?.barcode ?? null,
+      scope: "store" as const,
     };
   });
 
-  return { data, total: count ?? 0 };
+  if (search) {
+    const q = search.toLowerCase();
+    data = data.filter(
+      (r) =>
+        r.product_name.toLowerCase().includes(q) ||
+        (r.barcode?.toLowerCase().includes(q) ?? false),
+    );
+  }
+
+  return { data, total: count ?? 0, scope: "store" };
 }
 
 export async function getStoreStockForProduct(

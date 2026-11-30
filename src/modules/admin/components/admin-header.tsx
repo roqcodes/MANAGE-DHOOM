@@ -3,6 +3,7 @@
 import { PanelLeft, PanelLeftClose } from "lucide-react";
 
 import { AdminRefreshStatusButton } from "@/modules/admin/components/admin-refresh-status-button";
+import { AdminRecentActivityMenu } from "@/modules/admin/components/admin-recent-activity-menu";
 import { AdminQuickCreateMenu } from "@/modules/admin/components/admin-quick-create-menu";
 import { AdminProfileMenu } from "@/modules/admin/components/admin-profile-menu";
 import { AdminHeaderDateRange } from "@/modules/admin/components/admin-header-date-range";
@@ -87,7 +88,7 @@ export function AdminHeader({
       data-admin-header
       className="sticky top-0 z-30 shrink-0 border-b border-slate-200/70 bg-[#F8FAFC]/85 backdrop-blur-md max-md:border-b-0"
     >
-      {/* Mobile: row 1 = nav + create + search; row 2 = store + dates + refresh + profile */}
+      {/* Mobile: row 1 = nav + create + search; row 2 = store + dates + activity + refresh + profile */}
       <div className="flex flex-col gap-2 px-3 py-2 md:hidden">
         <div className="flex min-w-0 items-center gap-2">
           {toggle}
@@ -105,6 +106,7 @@ export function AdminHeader({
           <ErpStoreSwitcher />
           <AdminHeaderDateRange />
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <AdminRecentActivityMenu />
             <AdminRefreshStatusButton />
             <AdminProfileMenu />
           </div>
@@ -128,6 +130,9 @@ export function AdminHeader({
         </div>
         <div className="shrink-0">
           <AdminHeaderDateRange />
+        </div>
+        <div className="shrink-0">
+          <AdminRecentActivityMenu />
         </div>
         <div className="shrink-0">
           <AdminRefreshStatusButton />

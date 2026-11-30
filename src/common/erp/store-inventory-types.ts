@@ -100,6 +100,35 @@ export type StoreInventoryMovementRow = {
   reason: string | null;
 };
 
+export type StoreInventoryStoreRow = {
+  storeId: string;
+  storeName: string;
+  onHandStock: number;
+  centralStock: number;
+  storeWac: number | null;
+  storeSalesPrice: number | null;
+  avgPurchaseRate: number | null;
+  avgSaleRate: number | null;
+  stockValue: number;
+};
+
+export type StoreInventoryProductSnapshot = {
+  productId: string;
+  productName: string;
+  barcode: string | null;
+  catalogPurchasePrice: number | null;
+  catalogSalesPrice: number | null;
+  stores: StoreInventoryStoreRow[];
+  totals: {
+    onHandTotal: number;
+    stockValueTotal: number;
+    qtyWeightedAvgCost: number | null;
+    qtyWeightedAvgList: number | null;
+    storeCount: number;
+    storesWithStock: number;
+  };
+};
+
 export type StoreInventoryProductDetail = {
   productId: string;
   productName: string;

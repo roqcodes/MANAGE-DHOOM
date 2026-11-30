@@ -26,7 +26,7 @@ import {
   formatAuditLogUser,
 } from "@/modules/erp/lib/audit-log-display";
 import { cn } from "@/lib/utils";
-import { INTERACTIVE_CHROME_ICON_BUTTON } from "@/lib/ui/interactive-styles";
+import { ADMIN_HEADER_ICON_BUTTON } from "@/modules/admin/components/admin-header-chrome";
 import {
   Popover,
   PopoverContent,
@@ -129,9 +129,8 @@ export function AdminRecentActivityMenu() {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-500",
-          INTERACTIVE_CHROME_ICON_BUTTON,
-          "data-popup-open:bg-white data-popup-open:text-slate-900 data-popup-open:shadow-md data-popup-open:ring-1 data-popup-open:ring-slate-200/80",
+          ADMIN_HEADER_ICON_BUTTON,
+          "data-popup-open:border-primary/30 data-popup-open:ring-2 data-popup-open:ring-primary/15",
         )}
         aria-label="Recent activity"
         title="Recent activity"

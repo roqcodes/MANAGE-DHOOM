@@ -26,8 +26,21 @@ export async function GET(request: Request) {
 
   const page = Math.max(0, parseInt(url.searchParams.get("page") ?? "0", 10));
   const storeId = url.searchParams.get("storeId") ?? undefined;
+  const scope = url.searchParams.get("scope");
+  const search = url.searchParams.get("search") ?? undefined;
+  const limit = Math.min(
+    100,
+    Math.max(1, parseInt(url.searchParams.get("limit") ?? "50", 10)),
+  );
+  const allStores = scope === "all" || storeId === "all";
   try {
-    const result = await getStockDetails({ page, storeId });
+    const result = await getStockDetails({
+      page,
+      storeId: allStores ? undefined : storeId,
+      allStores,
+      search,
+      limit,
+    });
     return NextResponse.json(result);
   } catch {
     return NextResponse.json({ error: "Failed to get stock details" }, { status: 500 });

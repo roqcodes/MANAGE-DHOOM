@@ -599,7 +599,8 @@ export const ERP_REPORTS: ReportDefinition[] = [
   {
     slug: "customer-aging-details",
     title: "Aging Details",
-    description: "Open invoices only (balance due greater than zero).",
+    description:
+      "Open invoices and store opening balance (balance due greater than zero). Opening balance ages from its opening balance date.",
     category: "Receivables",
     filters: { asOfDate: true, store: true, customerSearch: true, ageRange: true, salesman: true },
     rpc: "get_erp_customer_aging_details",
@@ -710,7 +711,8 @@ export const ERP_REPORTS: ReportDefinition[] = [
   {
     slug: "vendor-aging-details",
     title: "PB Aging Details",
-    description: "Open purchase bills only (balance due greater than zero).",
+    description:
+      "Open purchase bills and store opening balance (balance due greater than zero). Opening balance ages from its opening balance date.",
     category: "Payables",
     filters: { asOfDate: true, store: true, vendorSearch: true, ageRange: true },
     rpc: "get_erp_vendor_aging_details",

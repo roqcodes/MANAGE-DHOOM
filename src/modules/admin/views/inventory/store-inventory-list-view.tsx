@@ -1,16 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import type { StockDetailRow } from "@/common/erp/inventory-types";
+import type { StoreInventoryProductSnapshot } from "@/common/erp/store-inventory-types";
 import { adminGet } from "@/modules/admin/lib/admin-api-client";
 import { adminQueryKeys } from "@/modules/admin/lib/admin-query-keys";
 import { adminListPath, useAdminGetQuery } from "@/modules/admin/lib/use-admin-get-query";
-import type { StoreInventoryProductDetail } from "@/common/erp/store-inventory-types";
-import { AdminPageSkeleton } from "@/modules/admin/components/admin-page-skeleton";
 import { formatCurrencyAmount } from "@/lib/format-currency";
-import { Badge } from "@/components/ui/badge";
 import {
   AdminDataTable,
   AdminDataTableRowsSkeleton,
@@ -26,89 +26,109 @@ import {
   useSortableData,
 } from "@/modules/admin/ui";
 import { StoreInventoryPurchaseGlancePopover } from "@/modules/erp/components/store-inventory-purchase-glance-popover";
-import { StoreInventoryProductDetailDialog } from "@/modules/erp/components/store-inventory-product-detail-dialog";
-import { useActiveStoreScope } from "@/modules/erp/components/use-active-store-scope";
-import { useErpStores } from "@/modules/erp/components/use-erp-stores";
+import { StockBadge } from "@/modules/erp/components/store-inventory-shared";
+import { StoreInventoryViewStoreFilter } from "@/modules/erp/components/store-inventory-view-store-filter";
+import { useStoreInventoryViewScope } from "@/modules/erp/hooks/use-store-inventory-view-scope";
 
-function StockBadge({ value }: { value: number }) {
-  const variant =
-    value < 0 ? "destructive" : value <= 0 ? "destructive" : value < 10 ? "outline" : "secondary";
-  return (
-    <Badge variant={variant} className="tabular-nums">
-      {value}
-      {value < 0 ? " short" : null}
-    </Badge>
-  );
+function detailHref(productId: string, searchParams: URLSearchParams) {
+  const qs = searchParams.toString();
+  const base = `/admin/erp/store-inventory/${productId}`;
+  return qs ? `${base}?${qs}` : base;
 }
 
 export function StoreInventoryListView() {
   const queryClient = useQueryClient();
-  const { stores } = useErpStores();
-  const { storeId, erpContextLoading } = useActiveStoreScope();
+  const searchParams = useSearchParams();
+  const {
+    stores,
+    viewScope,
+    isAllStores,
+    showViewStoreFilter,
+    selectValue,
+    setViewScope,
+    erpContextLoading,
+    activeStoreId,
+  } = useStoreInventoryViewScope();
+
   const [search, setSearch] = useState("");
-  const [detailProductId, setDetailProductId] = useState<string | null>(null);
   const debouncedSearch = useDebouncedValue(search, 350);
-  const listPath = adminListPath("erp/stock-details", { page: 0, storeId });
-  const { data, isPending } = useAdminGetQuery<{ data: StockDetailRow[]; total: number }>({
+  const page = Math.max(0, parseInt(searchParams.get("page") ?? "0", 10));
+
+  const listPath = useMemo(() => {
+    const params: Record<string, string | number> = { page };
+    if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
+    if (isAllStores) {
+      params.scope = "all";
+    } else {
+      const storeId =
+        typeof viewScope === "string" && viewScope !== "all" ? viewScope : activeStoreId;
+      if (storeId) params.storeId = storeId;
+    }
+    return adminListPath("erp/stock-details", params);
+  }, [page, debouncedSearch, isAllStores, viewScope, activeStoreId]);
+
+  const { data, isPending } = useAdminGetQuery<{
+    data: StockDetailRow[];
+    total: number;
+    scope?: "store" | "all";
+  }>({
     path: listPath,
-    enabled: !erpContextLoading && Boolean(storeId),
+    enabled: !erpContextLoading && (isAllStores || Boolean(activeStoreId || viewScope)),
   });
+
   const rows = data?.data ?? [];
+  const scope = data?.scope ?? (isAllStores ? "all" : "store");
   const initialLoading = isPending && !data;
   const total = data?.total ?? 0;
+
   const { sorted, sortKey, sortDirection, toggleSort } = useSortableData(
     rows,
     "product_name",
     "asc",
   );
 
-  const activeStoreName =
-    stores.find((s) => s.id === storeId)?.name ?? stores[0]?.name ?? "—";
+  const storeIdForGlance =
+    !isAllStores && typeof viewScope === "string" && viewScope !== "all"
+      ? viewScope
+      : activeStoreId;
 
-  function prefetchProductDetail(pid: string) {
-    if (!storeId) return;
-    const path = adminListPath(`erp/store-inventory/${pid}`, { storeId });
+  function prefetchSnapshot(pid: string) {
+    const path = `erp/store-inventory/${pid}/snapshot`;
     void queryClient.prefetchQuery({
       queryKey: adminQueryKeys.erpGet(path),
       queryFn: async () => {
-        const res = await adminGet<{ data: StoreInventoryProductDetail }>(path);
+        const res = await adminGet<{ data: StoreInventoryProductSnapshot }>(path);
         return res.data;
       },
       staleTime: 2 * 60 * 1000,
     });
   }
 
-  const filtered = useMemo(() => {
-    if (!debouncedSearch.trim()) return sorted;
-    const q = debouncedSearch.trim().toLowerCase();
-    return sorted.filter(
-      (r) =>
-        r.product_name.toLowerCase().includes(q) ||
-        (r.barcode?.toLowerCase().includes(q) ?? false),
-    );
-  }, [sorted, debouncedSearch]);  return (
+  return (
     <AdminPageLayout>
       <AdminPageHeader
         title="Store inventory"
         breadcrumb={[{ label: "Store inventory", href: "/admin/erp/store-inventory" }]}
-        description="On-hand stock, costs, and pricing for the selected store. Click a row for full purchase and sales history."
+        actions={
+          showViewStoreFilter ? (
+            <StoreInventoryViewStoreFilter
+              stores={stores}
+              value={selectValue}
+              onChange={setViewScope}
+            />
+          ) : undefined
+        }
       />
 
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <span>Viewing:</span>
-        <Badge variant="outline">{activeStoreName}</Badge>
-      </div>
-
-      <AdminListCard isLoading={initialLoading}
+      <AdminListCard
+        isLoading={initialLoading}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search product or barcode…"
-        isEmpty={!initialLoading && (filtered.length === 0)}
+        isEmpty={!initialLoading && sorted.length === 0}
         emptyMessage="No inventory records found."
         isFiltering={Boolean(debouncedSearch.trim())}
-        onClearFilters={() => {
-          setSearch("");
-        }}
+        onClearFilters={() => setSearch("")}
         footer={<span>{total} items</span>}
       >
         <AdminDataTable>
@@ -127,86 +147,153 @@ export function StoreInventoryListView() {
               direction={sortDirection}
               onSort={toggleSort}
             />
-            <SortableTableHead
-              label="Central stock"
-              sortKey="central_stock"
-              activeKey={sortKey}
-              direction={sortDirection}
-              onSort={toggleSort}
-              align="right"
-            />
-            <SortableTableHead
-              label="Store stock"
-              sortKey="store_stock"
-              activeKey={sortKey}
-              direction={sortDirection}
-              onSort={toggleSort}
-              align="right"
-            />
-            <SortableTableHead
-              label="Purchase price"
-              sortKey="purchase_price"
-              activeKey={sortKey}
-              direction={sortDirection}
-              onSort={toggleSort}
-              align="right"
-            />
-            <SortableTableHead
-              label="Sales price"
-              sortKey="sales_price"
-              activeKey={sortKey}
-              direction={sortDirection}
-              onSort={toggleSort}
-              align="right"
-            />
+            {scope === "all" ? (
+              <>
+                <SortableTableHead
+                  label="Total on hand"
+                  sortKey="store_stock"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={toggleSort}
+                  align="right"
+                />
+                <SortableTableHead
+                  label="Stores w/ stock"
+                  sortKey="store_count"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={toggleSort}
+                  align="right"
+                />
+                <SortableTableHead
+                  label="Avg cost"
+                  sortKey="purchase_price"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={toggleSort}
+                  align="right"
+                />
+                <SortableTableHead
+                  label="Avg list"
+                  sortKey="sales_price"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={toggleSort}
+                  align="right"
+                />
+                <SortableTableHead
+                  label="Stock value"
+                  sortKey="stock_value"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={toggleSort}
+                  align="right"
+                />
+              </>
+            ) : (
+              <>
+                <SortableTableHead
+                  label="Central stock"
+                  sortKey="central_stock"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={toggleSort}
+                  align="right"
+                />
+                <SortableTableHead
+                  label="Store stock"
+                  sortKey="store_stock"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={toggleSort}
+                  align="right"
+                />
+                <SortableTableHead
+                  label="Purchase price"
+                  sortKey="purchase_price"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={toggleSort}
+                  align="right"
+                />
+                <SortableTableHead
+                  label="Sales price"
+                  sortKey="sales_price"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={toggleSort}
+                  align="right"
+                />
+              </>
+            )}
           </AdminTableHeader>
           {initialLoading ? (
-            <AdminDataTableRowsSkeleton rows={8} columns={6} />
+            <AdminDataTableRowsSkeleton rows={8} columns={scope === "all" ? 7 : 6} />
           ) : (
-          <AdminTableBody>
-            {filtered.map((r) => (
-              <AdminTableRow
-                key={r.product_id}
-                onMouseEnter={() => prefetchProductDetail(r.product_id)}
-                onClick={() => setDetailProductId(r.product_id)}
-              >
-                <AdminTableCell className="font-medium">{r.product_name}</AdminTableCell>
-                <AdminTableCell>{r.barcode ?? "—"}</AdminTableCell>
-                <AdminTableCell align="right">
-                  <StockBadge value={r.central_stock} />
-                </AdminTableCell>
-                <AdminTableCell align="right">
-                  {r.store_stock != null ? <StockBadge value={r.store_stock} /> : "—"}
-                </AdminTableCell>
-                <AdminTableCell align="right">
-                  {r.purchase_price != null ? (
-                    <StoreInventoryPurchaseGlancePopover
-                      productId={r.product_id}
-                      storeId={storeId}
-                      displayPrice={formatCurrencyAmount(r.purchase_price)}
-                    />
+            <AdminTableBody>
+              {sorted.map((r) => (
+                <AdminTableRow
+                  key={r.product_id}
+                  className="cursor-pointer"
+                  onMouseEnter={() => prefetchSnapshot(r.product_id)}
+                >
+                  <AdminTableCell className="p-0 font-medium">
+                    <Link
+                      href={detailHref(r.product_id, searchParams)}
+                      className="block px-4 py-3 font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                    >
+                      {r.product_name}
+                    </Link>
+                  </AdminTableCell>
+                  <AdminTableCell>{r.barcode ?? "—"}</AdminTableCell>
+                  {scope === "all" ? (
+                    <>
+                      <AdminTableCell align="right">
+                        {r.store_stock != null ? <StockBadge value={r.store_stock} /> : "—"}
+                      </AdminTableCell>
+                      <AdminTableCell align="right" className="tabular-nums">
+                        {r.store_count ?? "—"}
+                      </AdminTableCell>
+                      <AdminTableCell align="right" className="tabular-nums">
+                        {r.purchase_price != null ? formatCurrencyAmount(r.purchase_price) : "—"}
+                      </AdminTableCell>
+                      <AdminTableCell align="right" className="tabular-nums">
+                        {r.sales_price != null ? formatCurrencyAmount(r.sales_price) : "—"}
+                      </AdminTableCell>
+                      <AdminTableCell align="right" className="tabular-nums">
+                        {r.stock_value != null ? formatCurrencyAmount(r.stock_value) : "—"}
+                      </AdminTableCell>
+                    </>
                   ) : (
-                    "—"
+                    <>
+                      <AdminTableCell align="right">
+                        <StockBadge value={r.central_stock} />
+                      </AdminTableCell>
+                      <AdminTableCell align="right">
+                        {r.store_stock != null ? <StockBadge value={r.store_stock} /> : "—"}
+                      </AdminTableCell>
+                      <AdminTableCell align="right">
+                        {r.purchase_price != null && storeIdForGlance ? (
+                          <StoreInventoryPurchaseGlancePopover
+                            productId={r.product_id}
+                            storeId={storeIdForGlance}
+                            displayPrice={formatCurrencyAmount(r.purchase_price)}
+                          />
+                        ) : (
+                          "—"
+                        )}
+                      </AdminTableCell>
+                      <AdminTableCell align="right" className="tabular-nums">
+                        {r.sales_price != null ? formatCurrencyAmount(r.sales_price) : "—"}
+                      </AdminTableCell>
+                    </>
                   )}
-                </AdminTableCell>
-                <AdminTableCell align="right" className="tabular-nums">
-                  {r.sales_price != null ? formatCurrencyAmount(r.sales_price) : "—"}
-                </AdminTableCell>
-              </AdminTableRow>
-            ))}
-          </AdminTableBody>
+                </AdminTableRow>
+              ))}
+            </AdminTableBody>
           )}
         </AdminDataTable>
       </AdminListCard>
-
-      <StoreInventoryProductDetailDialog
-        productId={detailProductId}
-        storeId={storeId}
-        open={detailProductId != null}
-        onOpenChange={(open) => {
-          if (!open) setDetailProductId(null);
-        }}
-      />
     </AdminPageLayout>
   );
 }
