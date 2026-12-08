@@ -66,6 +66,7 @@ import { ActivityLogPanel } from "@/modules/erp/components/activity-log-panel";
 import { ErpSettlementFormView } from "@/modules/admin/views/erp/erp-settlement-form-view";
 import { ErpCommercialDiscountFormView } from "@/modules/admin/views/erp/erp-commercial-discount-form-view";
 import { formatCurrencyAmount } from "@/lib/format-currency";
+import { VendorStatementActions } from "@/modules/vendors/components/vendor-statement-actions";
 
 export function VendorErpDetailView() {
   const params = useParams();
@@ -331,6 +332,13 @@ export function VendorErpDetailView() {
                 </Button>
               ) : null}
             </ErpPartyProfileToolbar>
+            <VendorStatementActions
+              vendorId={id}
+              vendorName={displayName}
+              phone={profile.phone}
+              vendorSearch={profile.phone?.trim() || displayName}
+              disabled={loading}
+            />
           </div>
         }
       />

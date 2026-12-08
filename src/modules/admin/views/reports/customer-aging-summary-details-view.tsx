@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 
 import { CUSTOMER_AGING_SUMMARY_DETAILS_REPORT } from "@/common/erp/report-types";
@@ -31,6 +32,10 @@ import { ReportTableTotalsRow } from "./business-overview/report-table-totals-ro
 import { useBusinessReportFilters } from "./business-overview/use-business-report-filters";
 import { useErpReportFetch } from "./business-overview/use-erp-report-fetch";
 import { ReportFavoriteButton } from "./report-favorite-button";
+import { AgingSummaryDetailsShareActions } from "./aging-summary-details-share-actions";
+import { adminGetNullable } from "@/modules/admin/lib/admin-api-client";
+import { adminQueryKeys } from "@/modules/admin/lib/admin-query-keys";
+import type { CustomerDetailsResponse } from "@/modules/customers/services/customers.service";
 
 const report = CUSTOMER_AGING_SUMMARY_DETAILS_REPORT;
 
@@ -91,6 +96,15 @@ export function CustomerAgingSummaryDetailsView({
 
   const isEmpty = !loading && sorted.length === 0;
 
+  const { data: customerDetail } = useQuery({
+    queryKey: adminQueryKeys.customerDetail(customerId),
+    queryFn: () => adminGetNullable<CustomerDetailsResponse>(`customers/${customerId}`),
+    enabled: Boolean(customerId),
+    placeholderData: keepPreviousData,
+  });
+
+  const customerPhone = customerDetail?.summary?.phone ?? null;
+
   const exportSource = buildReportExportSource({
     slug: `customer-aging-${customerId}`,
     title: report.title,
@@ -120,6 +134,17 @@ export function CustomerAgingSummaryDetailsView({
         ]}
         actions={
           <>
+            <AgingSummaryDetailsShareActions
+              reportTitle={report.title}
+              reportSlug={report.slug}
+              partyName={customerName}
+              phone={customerPhone}
+              asOf={filters.asOf}
+              storeId={filters.storeId}
+              columns={report.columns}
+              rows={sorted}
+              disabled={loading || isEmpty}
+            />
             <ReportFavoriteButton slug="customer-aging-summary" />
             <AdminSecondaryIconAction
               onClick={reload}

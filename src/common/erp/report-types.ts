@@ -549,7 +549,8 @@ export const ERP_REPORTS: ReportDefinition[] = [
   {
     slug: "customer-balance",
     title: "Customer Balance",
-    description: "Opening + invoice due − unallocated payments. Zero and negative amounts are shown.",
+    description:
+      "Store opening and open invoice balances. Balance also reduces unapplied customer payments.",
     category: "Receivables",
     filters: { store: true, customerSearch: true, salesman: true },
     rpc: "get_erp_customer_balance_report",
@@ -557,7 +558,7 @@ export const ERP_REPORTS: ReportDefinition[] = [
       { key: "customer_name", label: "Customer" },
       { key: "phone", label: "Phone" },
       { key: "opening_balance", label: "Opening", align: "right", format: "currency" },
-      { key: "unallocated_amount", label: "Unallocated", align: "right", format: "currency" },
+      { key: "invoice_due", label: "Invoices", align: "right", format: "currency" },
       { key: "total_receivable", label: "Balance", align: "right", format: "currency" },
     ],
   },
@@ -661,7 +662,8 @@ export const ERP_REPORTS: ReportDefinition[] = [
   {
     slug: "vendor-balance",
     title: "Vendor Balance",
-    description: "Every vendor with payables balance (zeros shown).",
+    description:
+      "Store opening and open purchase bill balances. Balance also reduces unapplied supplier payments.",
     category: "Payables",
     filters: { store: true, vendorSearch: true },
     rpc: "get_erp_vendor_balance_report",
@@ -669,7 +671,7 @@ export const ERP_REPORTS: ReportDefinition[] = [
       { key: "vendor_name", label: "Vendor" },
       { key: "phone", label: "Phone" },
       { key: "opening_balance", label: "Opening", align: "right", format: "currency" },
-      { key: "unallocated_amount", label: "Unallocated", align: "right", format: "currency" },
+      { key: "bill_due", label: "Bills", align: "right", format: "currency" },
       { key: "balance_due", label: "Balance", align: "right", format: "currency" },
     ],
   },

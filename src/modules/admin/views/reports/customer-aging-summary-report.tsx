@@ -103,7 +103,7 @@ export function CustomerAgingSummaryReport({ report }: { report: ReportDefinitio
       onRefresh={reload}
       showDateRange={false}
       showAsOf
-      searchPlaceholder="Search customer, phone, or invoice…"
+      searchPlaceholder="Search customer, company, or phone…"
       error={error}
       toolbarExtra={ageToolbar}
       metrics={!loading && kpis.length > 0 ? <ReportKpiStrip items={kpis} /> : null}

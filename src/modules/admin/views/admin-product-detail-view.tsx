@@ -12,7 +12,7 @@ import type {
   ProductWithCategory,
   VariantGroup,
 } from "@/common/admin/types";
-import type { PricingRuleRow } from "@/modules/pricing/types";
+import type { ProductStoreWiseStockRow } from "@/modules/products/services/product-store-stock.service";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AdminBreadcrumb } from "@/modules/admin/components/admin-breadcrumb";
 import { AdminDetailBodySkeleton } from "@/modules/admin/components/admin-page-skeleton";
@@ -27,8 +27,8 @@ type ProductDetailPayload = {
   variant_groups?: VariantGroup[];
   categories: Category[];
   brands: Brand[];
-  pricingRule: PricingRuleRow | null;
   glance: ProductAtGlanceMetrics;
+  storeWiseStock?: ProductStoreWiseStockRow[];
 };
 
 function ProductDetailNav({ productName }: { productName?: string | null }) {
@@ -93,7 +93,8 @@ export function AdminProductDetailView() {
     );
   }
 
-  const { product, variants, variant_groups, categories, brands, pricingRule, glance } = data;
+  const { product, variants, variant_groups, categories, brands, glance, storeWiseStock } =
+    data;
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-3 px-3 py-2.5 font-sans sm:px-4">
@@ -105,8 +106,8 @@ export function AdminProductDetailView() {
         variantGroups={variant_groups ?? []}
         categories={categories}
         brands={brands ?? []}
-        pricingRule={pricingRule}
         glance={glance}
+        storeWiseStock={storeWiseStock ?? []}
       />
     </div>
   );

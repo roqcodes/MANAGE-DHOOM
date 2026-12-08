@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 import type { ReportDefinition } from "@/common/erp/report-types";
 import { extractReportRows } from "@/common/erp/report-types";
@@ -32,10 +32,23 @@ import { formatAgingReportSubtitle } from "../business-overview/report-format";
 import { useAgingReportAgeExtras } from "../business-overview/use-aging-report-filters";
 import { useBusinessReportFilters } from "../business-overview/use-business-report-filters";
 import { useErpReportFetch } from "../business-overview/use-erp-report-fetch";
+import { useAdminAlert } from "@/modules/admin/components/admin-alert-provider";
+import { ReportPdfShareActions } from "@/modules/erp/components/report-pdf-share-actions";
+import { useErpStores } from "@/modules/erp/components/use-erp-stores";
+import {
+  buildErpReportTablePdf,
+  defaultReportPdfFilename,
+} from "@/modules/erp/lib/erp-report-pdf-share.client";
 
 function reportSearchPlaceholder(report: ReportDefinition) {
-  if (report.filters.vendorSearch) return "Search vendor…";
-  if (report.filters.customerSearch) return "Search customer, phone, or invoice…";
+  if (report.filters.vendorSearch) {
+    if (report.slug.includes("aging-details")) return "Search vendor, contact, or bill…";
+    return "Search vendor, contact, or phone…";
+  }
+  if (report.filters.customerSearch) {
+    if (report.slug.includes("aging-details")) return "Search customer, company, phone, or invoice…";
+    return "Search customer, company, phone, or invoice…";
+  }
   switch (report.slug) {
     case "sales-by-customer":
       return "Search customer…";
@@ -69,6 +82,10 @@ export function SalesTabularReport({
 }) {
   const filters = useBusinessReportFilters(report);
   const age = useAgingReportAgeExtras(report);
+  const { stores } = useErpStores();
+  const { showError } = useAdminAlert();
+  const isAgingDetailsReport =
+    report.slug === "customer-aging-details" || report.slug === "vendor-aging-details";
   const serverSearch = Boolean(report.filters.customerSearch || report.filters.vendorSearch);
   const { loading, isFetching, error, rawData, reload } = useErpReportFetch(report, {
     dateFrom: filters.dateFrom,
@@ -128,12 +145,8 @@ export function SalesTabularReport({
   const showDateRange = Boolean(report.filters.dateRange);
   const showAsOf = Boolean(report.filters.asOfDate && !report.filters.dateRange);
 
-  const exportSource = buildReportExportSource({
-    slug: report.slug,
-    title: report.title,
-    columns,
-    getRows: () => sorted,
-    getSubtitle: () =>
+  const agingPeriodLabel = useMemo(
+    () =>
       age.enabled
         ? formatAgingReportSubtitle({
             asOf: filters.asOf,
@@ -141,7 +154,59 @@ export function SalesTabularReport({
             ageMaxDays: age.ageMaxDays,
           })
         : reportFiltersSubtitle(filters, showAsOf ? "asOf" : "range"),
+    [
+      age.enabled,
+      age.ageMinDays,
+      age.ageMaxDays,
+      filters.asOf,
+      filters.dateFrom,
+      filters.dateTo,
+      showAsOf,
+    ],
+  );
+
+  const exportSource = buildReportExportSource({
+    slug: report.slug,
+    title: report.title,
+    columns,
+    getRows: () => sorted,
+    getSubtitle: () => agingPeriodLabel,
   });
+
+  const buildAgingDetailsPdf = useCallback(async () => {
+    if (!filters.storeId) {
+      showError("Select a store before downloading.");
+      throw new Error("Store required");
+    }
+    const storeLabel = stores.find((s) => s.id === filters.storeId)?.name?.trim();
+    const subtitle = [agingPeriodLabel, storeLabel].filter(Boolean).join(" · ");
+    return buildErpReportTablePdf({
+      title: report.title,
+      subtitle,
+      columns,
+      rows: sorted,
+      filename: defaultReportPdfFilename(report.slug),
+    });
+  }, [
+    agingPeriodLabel,
+    columns,
+    filters.storeId,
+    report.slug,
+    report.title,
+    showError,
+    sorted,
+    stores,
+  ]);
+
+  const headerActionsExtra = isAgingDetailsReport ? (
+    <ReportPdfShareActions
+      disabled={loading || isEmpty}
+      periodLabel={agingPeriodLabel}
+      documentLabel="aging details report"
+      downloadLabel="Download PDF"
+      onBuildPdf={buildAgingDetailsPdf}
+    />
+  ) : undefined;
 
   return (
     <BusinessReportLayout
@@ -151,6 +216,7 @@ export function SalesTabularReport({
       fetching={isFetching}
       isEmpty={isEmpty}
       exportSource={exportSource}
+      headerActionsExtra={headerActionsExtra}
       onRefresh={() => reload()}
       showDateRange={showDateRange}
       showAsOf={showAsOf}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 
 import { VENDOR_AGING_SUMMARY_DETAILS_REPORT } from "@/common/erp/report-types";
@@ -31,6 +32,10 @@ import { ReportTableTotalsRow } from "./business-overview/report-table-totals-ro
 import { useBusinessReportFilters } from "./business-overview/use-business-report-filters";
 import { useErpReportFetch } from "./business-overview/use-erp-report-fetch";
 import { ReportFavoriteButton } from "./report-favorite-button";
+import { AgingSummaryDetailsShareActions } from "./aging-summary-details-share-actions";
+import type { Vendor } from "@/common/admin/types";
+import { adminGetNullable } from "@/modules/admin/lib/admin-api-client";
+import { adminQueryKeys } from "@/modules/admin/lib/admin-query-keys";
 
 const report = VENDOR_AGING_SUMMARY_DETAILS_REPORT;
 
@@ -77,6 +82,15 @@ export function VendorAgingSummaryDetailsView({
 
   const isEmpty = !loading && sorted.length === 0;
 
+  const { data: vendor } = useQuery({
+    queryKey: adminQueryKeys.vendorDetail(vendorId),
+    queryFn: () => adminGetNullable<{ vendor: Vendor }>(`vendors/${vendorId}`),
+    enabled: Boolean(vendorId),
+    placeholderData: keepPreviousData,
+  });
+
+  const vendorPhone = vendor?.vendor?.phone ?? null;
+
   const exportSource = buildReportExportSource({
     slug: `vendor-aging-${vendorId}`,
     title: report.title,
@@ -105,6 +119,18 @@ export function VendorAgingSummaryDetailsView({
         ]}
         actions={
           <>
+            <AgingSummaryDetailsShareActions
+              reportTitle={report.title}
+              reportSlug={report.slug}
+              partyName={vendorName}
+              phone={vendorPhone}
+              asOf={filters.asOf}
+              storeId={filters.storeId}
+              columns={report.columns}
+              rows={sorted}
+              disabled={loading || isEmpty}
+              documentLabel="open bill aging"
+            />
             <ReportFavoriteButton slug="vendor-aging-summary" />
             <AdminSecondaryIconAction
               onClick={reload}

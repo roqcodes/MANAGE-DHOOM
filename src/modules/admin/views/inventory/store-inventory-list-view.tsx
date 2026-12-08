@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import type { StockDetailRow } from "@/common/erp/inventory-types";
-import type { StoreInventoryProductSnapshot } from "@/common/erp/store-inventory-types";
+import type { StoreInventoryProductDetail } from "@/common/erp/store-inventory-types";
 import { adminGet } from "@/modules/admin/lib/admin-api-client";
 import { adminQueryKeys } from "@/modules/admin/lib/admin-query-keys";
 import { adminListPath, useAdminGetQuery } from "@/modules/admin/lib/use-admin-get-query";
@@ -30,8 +30,20 @@ import { StockBadge } from "@/modules/erp/components/store-inventory-shared";
 import { StoreInventoryViewStoreFilter } from "@/modules/erp/components/store-inventory-view-store-filter";
 import { useStoreInventoryViewScope } from "@/modules/erp/hooks/use-store-inventory-view-scope";
 
-function detailHref(productId: string, searchParams: URLSearchParams) {
-  const qs = searchParams.toString();
+function detailHref(
+  productId: string,
+  searchParams: URLSearchParams,
+  storeId: string | undefined,
+  isAllStores: boolean,
+) {
+  const params = new URLSearchParams(searchParams.toString());
+  if (isAllStores) {
+    params.delete("viewStore");
+  }
+  if (storeId) {
+    params.set("storeId", storeId);
+  }
+  const qs = params.toString();
   const base = `/admin/erp/store-inventory/${productId}`;
   return qs ? `${base}?${qs}` : base;
 }
@@ -92,12 +104,14 @@ export function StoreInventoryListView() {
       ? viewScope
       : activeStoreId;
 
-  function prefetchSnapshot(pid: string) {
-    const path = `erp/store-inventory/${pid}/snapshot`;
+  function prefetchDetail(pid: string) {
+    const sid = storeIdForGlance || activeStoreId;
+    if (!sid) return;
+    const path = adminListPath(`erp/store-inventory/${pid}`, { storeId: sid });
     void queryClient.prefetchQuery({
       queryKey: adminQueryKeys.erpGet(path),
       queryFn: async () => {
-        const res = await adminGet<{ data: StoreInventoryProductSnapshot }>(path);
+        const res = await adminGet<{ data: StoreInventoryProductDetail }>(path);
         return res.data;
       },
       staleTime: 2 * 60 * 1000,
@@ -235,11 +249,16 @@ export function StoreInventoryListView() {
                 <AdminTableRow
                   key={r.product_id}
                   className="cursor-pointer"
-                  onMouseEnter={() => prefetchSnapshot(r.product_id)}
+                  onMouseEnter={() => prefetchDetail(r.product_id)}
                 >
                   <AdminTableCell className="p-0 font-medium">
                     <Link
-                      href={detailHref(r.product_id, searchParams)}
+                      href={detailHref(
+                        r.product_id,
+                        searchParams,
+                        storeIdForGlance || activeStoreId,
+                        isAllStores,
+                      )}
                       className="block px-4 py-3 font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
                     >
                       {r.product_name}

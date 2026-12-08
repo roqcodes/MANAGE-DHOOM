@@ -15,6 +15,7 @@ import {
   getProductById,
   getProductVariants,
 } from "@/modules/products/services/products.service";
+import { listProductStoreWiseStock } from "@/modules/products/services/product-store-stock.service";
 
 export async function GET(
   _request: Request,
@@ -47,20 +48,22 @@ export async function GET(
     }
   }
 
-  const [variant_groups, product_images, product_videos, glance] = await Promise.all([
-    listVariantGroupsForProduct(id).catch(
-      () => [] as Awaited<ReturnType<typeof listVariantGroupsForProduct>>,
-    ),
-    listProductImages(id).catch(() => [] as Awaited<ReturnType<typeof listProductImages>>),
-    listProductVideos(id).catch(() => [] as Awaited<ReturnType<typeof listProductVideos>>),
-    getProductAtGlanceMetrics(
-      id,
-      variants.map((v) => v.id),
-      product.use_smart_pricing === true,
-      { price: product.price, mrp: product.mrp },
-      pricingRule,
-    ),
-  ]);
+  const [variant_groups, product_images, product_videos, glance, storeWiseStock] =
+    await Promise.all([
+      listVariantGroupsForProduct(id).catch(
+        () => [] as Awaited<ReturnType<typeof listVariantGroupsForProduct>>,
+      ),
+      listProductImages(id).catch(() => [] as Awaited<ReturnType<typeof listProductImages>>),
+      listProductVideos(id).catch(() => [] as Awaited<ReturnType<typeof listProductVideos>>),
+      getProductAtGlanceMetrics(
+        id,
+        variants.map((v) => v.id),
+        product.use_smart_pricing === true,
+        { price: product.price, mrp: product.mrp },
+        pricingRule,
+      ),
+      listProductStoreWiseStock(id).catch(() => []),
+    ]);
 
   return NextResponse.json({
     product,
@@ -69,6 +72,7 @@ export async function GET(
     brands,
     pricingRule,
     glance,
+    storeWiseStock,
     variant_groups: variant_groups,
     product_images: product_images,
     product_videos: product_videos,

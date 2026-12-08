@@ -36,6 +36,7 @@ export function BusinessReportLayout({
   searchPlaceholder,
   metrics,
   error,
+  headerActionsExtra,
 }: {
   report: ReportDefinition;
   filters: BusinessReportFilters;
@@ -56,6 +57,8 @@ export function BusinessReportLayout({
   /** KPI bar — rendered above the list card, separate from the table. */
   metrics?: ReactNode;
   error?: string | null;
+  /** Extra header actions (e.g. PDF download + WhatsApp) before export menu. */
+  headerActionsExtra?: ReactNode;
 }) {
   return (
     <AdminPageLayout>
@@ -69,6 +72,7 @@ export function BusinessReportLayout({
         ]}
         actions={
           <>
+            {headerActionsExtra}
             <ReportFavoriteButton slug={report.slug} />
             {onRefresh ? (
               <AdminSecondaryIconAction

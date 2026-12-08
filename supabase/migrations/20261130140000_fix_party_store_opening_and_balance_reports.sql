@@ -133,6 +133,7 @@ BEGIN
       u.email,
       ROUND(COALESCE(pay.unallocated_amount, 0), 2) AS unallocated_amount,
       ROUND(public.erp_report_party_store_opening('customer', u.id, p_store_id), 2) AS opening_balance,
+      ROUND(COALESCE(inv.balance_due, 0), 2) AS invoice_due,
       ROUND(
         public.erp_report_party_store_opening('customer', u.id, p_store_id)
         + COALESCE(inv.balance_due, 0)
@@ -201,6 +202,7 @@ BEGIN
         v.phone,
         ROUND(COALESCE(pay.unallocated_amount, 0), 2) AS unallocated_amount,
         ROUND(public.erp_report_party_store_opening('vendor', v.id, p_store_id), 2) AS opening_balance,
+        ROUND(COALESCE(bill.balance_due, 0), 2) AS bill_due,
         ROUND(
           public.erp_report_party_store_opening('vendor', v.id, p_store_id)
           + COALESCE(bill.balance_due, 0)

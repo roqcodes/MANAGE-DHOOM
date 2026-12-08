@@ -97,7 +97,7 @@ export function VendorAgingSummaryReport({ report }: { report: ReportDefinition 
       onRefresh={reload}
       showDateRange={false}
       showAsOf
-      searchPlaceholder="Search vendor or bill…"
+      searchPlaceholder="Search vendor, contact, or phone…"
       error={error}
       toolbarExtra={ageToolbar}
       metrics={!loading && kpis.length > 0 ? <ReportKpiStrip items={kpis} /> : null}

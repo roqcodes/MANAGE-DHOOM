@@ -13,7 +13,6 @@ import type {
   ProductWithCategory,
   VariantGroup,
 } from "@/common/admin/types";
-import type { PricingRuleRow } from "@/modules/pricing/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,8 +32,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ProductPricingSection } from "@/modules/products/components/product-pricing-section";
 import { ProductSpecsSection } from "@/modules/products/components/product-specs-section";
+import { ProductStoreWiseStockSection } from "@/modules/products/components/product-store-wise-stock-section";
+import type { ProductStoreWiseStockRow } from "@/modules/products/services/product-store-stock.service";
 import { toggleProductAction } from "@/modules/products/actions/products.actions";
 import {
   deleteVariantAction,
@@ -325,16 +325,16 @@ export function ProductDetailPanel({
   variantGroups = [],
   categories,
   brands,
-  pricingRule,
   glance,
+  storeWiseStock = [],
 }: {
   product: ProductWithCategory;
   variants: ProductVariant[];
   variantGroups?: VariantGroup[];
   categories: Category[];
   brands: Brand[];
-  pricingRule: PricingRuleRow | null;
   glance: ProductAtGlanceMetrics;
+  storeWiseStock?: ProductStoreWiseStockRow[];
 }) {
   const queryClient = useQueryClient();
   const { settings } = useCurrencySettings();
@@ -570,6 +570,8 @@ export function ProductDetailPanel({
           </div>
         </section>
 
+        <ProductStoreWiseStockSection rows={storeWiseStock} />
+
         <ProductSpecsSection productId={product.id} initialSpecs={product.specs} />
 
         <ProductSkuCatalogCard
@@ -666,11 +668,6 @@ export function ProductDetailPanel({
           </CardContent>
         </Card>
 
-        <ProductPricingSection
-          productId={product.id}
-          initialRule={pricingRule}
-          useSmartPricing={smartPricingOn}
-        />
       </div>
     </>
   );
