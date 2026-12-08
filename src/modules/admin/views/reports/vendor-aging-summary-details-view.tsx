@@ -89,7 +89,7 @@ export function VendorAgingSummaryDetailsView({
     placeholderData: keepPreviousData,
   });
 
-  const vendorPhone = vendor?.vendor?.phone ?? null;
+  const vendorPhone = vendor?.vendor?.contact ?? null;
 
   const exportSource = buildReportExportSource({
     slug: `vendor-aging-${vendorId}`,
