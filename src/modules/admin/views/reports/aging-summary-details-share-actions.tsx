@@ -4,13 +4,14 @@ import { useCallback } from "react";
 
 import type { ReportColumn } from "@/common/erp/report-types";
 import { useAdminAlert } from "@/modules/admin/components/admin-alert-provider";
-import { reportFiltersSubtitle } from "@/modules/admin/views/reports/business-overview/report-format";
+import {
+  reportColumnsToTabularWithBalanceDueFooter,
+  reportFiltersSubtitle,
+} from "@/modules/admin/views/reports/business-overview/report-format";
 import { ReportPdfShareActions } from "@/modules/erp/components/report-pdf-share-actions";
 import { useErpStores } from "@/modules/erp/components/use-erp-stores";
-import {
-  buildErpReportTablePdf,
-  defaultReportPdfFilename,
-} from "@/modules/erp/lib/erp-report-pdf-share.client";
+import { buildTabularPdfBlob } from "@/lib/export/tabular-pdf";
+import { defaultReportPdfFilename } from "@/modules/erp/lib/erp-report-pdf-share.client";
 
 export function AgingSummaryDetailsShareActions({
   reportTitle,
@@ -50,13 +51,24 @@ export function AgingSummaryDetailsShareActions({
     }
     const storeLabel = stores.find((s) => s.id === storeId)?.name?.trim();
     const subtitle = [periodLabel, storeLabel].filter(Boolean).join(" · ");
-    return buildErpReportTablePdf({
-      title: `${reportTitle} — ${partyName}`,
-      subtitle,
-      columns,
-      rows,
-      filename: defaultReportPdfFilename(`${reportSlug}-${partyName}`),
+    const tabular = reportColumnsToTabularWithBalanceDueFooter(columns, rows, {
+      balanceDueKey: "payment_balance",
+      labelColumnKey: "credit",
     });
+    const orientation = tabular.headers.length > 6 ? "landscape" : "portrait";
+    const blob = await buildTabularPdfBlob(
+      {
+        title: `${reportTitle} — ${partyName}`,
+        subtitle,
+        headers: tabular.headers,
+        rows: tabular.rows,
+      },
+      orientation,
+    );
+    return {
+      blob,
+      filename: defaultReportPdfFilename(`${reportSlug}-${partyName}`),
+    };
   }, [
     columns,
     partyName,

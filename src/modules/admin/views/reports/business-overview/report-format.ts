@@ -1,6 +1,11 @@
+import type { ReportColumn } from "@/common/erp/report-types";
 import { formatCurrencyAmount } from "@/lib/format-currency";
 import { formatDateOnly } from "@/lib/format-date";
 import type { TabularData, TabularExportSource } from "@/lib/export/tabular-export";
+import {
+  computeColumnAggregates,
+  formatAggregateCell,
+} from "./report-summaries";
 
 export function formatReportCell(value: unknown, format?: string) {
   if (value == null || value === "") return "—";
@@ -124,6 +129,32 @@ export function reportColumnsToTabular(
       columns.map((col) => formatReportCell(row[col.key], col.format)),
     ),
   };
+}
+
+export function reportColumnsToTabularWithBalanceDueFooter(
+  columns: ReportColumn[],
+  rows: Record<string, unknown>[],
+  opts: {
+    balanceDueKey: string;
+    labelColumnKey: string;
+    footerLabel?: string;
+  },
+): TabularData {
+  const base = reportColumnsToTabular(columns, rows);
+  if (rows.length === 0) return base;
+
+  const aggregates = computeColumnAggregates(columns, rows);
+  const footerLabel = opts.footerLabel ?? "Total balance";
+  const footerRow = columns.map((col) => {
+    if (col.key === opts.labelColumnKey) return footerLabel;
+    if (col.key === opts.balanceDueKey) {
+      const agg = aggregates[col.key];
+      return agg != null ? formatAggregateCell(col, agg) : "—";
+    }
+    return "";
+  });
+
+  return { headers: base.headers, rows: [...base.rows, footerRow] };
 }
 
 export function buildReportExportSource(opts: {

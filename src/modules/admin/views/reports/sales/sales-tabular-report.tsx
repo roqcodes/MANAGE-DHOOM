@@ -22,6 +22,7 @@ import {
   buildReportExportSource,
   formatReportCell,
   matchesReportSearch,
+  reportColumnsToTabularWithBalanceDueFooter,
   reportFiltersSubtitle,
 } from "../business-overview/report-format";
 import { buildReportKpis, computeColumnAggregates, hasAggregatableColumns } from "../business-overview/report-summaries";
@@ -35,10 +36,8 @@ import { useErpReportFetch } from "../business-overview/use-erp-report-fetch";
 import { useAdminAlert } from "@/modules/admin/components/admin-alert-provider";
 import { ReportPdfShareActions } from "@/modules/erp/components/report-pdf-share-actions";
 import { useErpStores } from "@/modules/erp/components/use-erp-stores";
-import {
-  buildErpReportTablePdf,
-  defaultReportPdfFilename,
-} from "@/modules/erp/lib/erp-report-pdf-share.client";
+import { buildTabularPdfBlob } from "@/lib/export/tabular-pdf";
+import { defaultReportPdfFilename } from "@/modules/erp/lib/erp-report-pdf-share.client";
 
 function reportSearchPlaceholder(report: ReportDefinition) {
   if (report.filters.vendorSearch) {
@@ -178,15 +177,24 @@ export function SalesTabularReport({
       showError("Select a store before downloading.");
       throw new Error("Store required");
     }
+    if (sorted.length === 0) {
+      throw new Error("No rows to export.");
+    }
     const storeLabel = stores.find((s) => s.id === filters.storeId)?.name?.trim();
     const subtitle = [agingPeriodLabel, storeLabel].filter(Boolean).join(" · ");
-    return buildErpReportTablePdf({
-      title: report.title,
-      subtitle,
-      columns,
-      rows: sorted,
-      filename: defaultReportPdfFilename(report.slug),
+    const tabular = reportColumnsToTabularWithBalanceDueFooter(columns, sorted, {
+      balanceDueKey: "balance_due",
+      labelColumnKey: "applied_credit",
     });
+    const orientation = tabular.headers.length > 6 ? "landscape" : "portrait";
+    const blob = await buildTabularPdfBlob(
+      { title: report.title, subtitle, headers: tabular.headers, rows: tabular.rows },
+      orientation,
+    );
+    return {
+      blob,
+      filename: defaultReportPdfFilename(report.slug),
+    };
   }, [
     agingPeriodLabel,
     columns,
@@ -276,7 +284,17 @@ export function SalesTabularReport({
               </AdminTableRow>
             ))}
             {showFooterTotals ? (
-              <ReportTableTotalsRow columns={columns} rows={sorted} />
+              isAgingDetailsReport ? (
+                <ReportTableTotalsRow
+                  columns={columns}
+                  rows={sorted}
+                  label="Total balance"
+                  labelColumnKey="applied_credit"
+                  sumColumnKeys={["balance_due"]}
+                />
+              ) : (
+                <ReportTableTotalsRow columns={columns} rows={sorted} />
+              )
             ) : null}
           </AdminTableBody>
         </AdminDataTable>

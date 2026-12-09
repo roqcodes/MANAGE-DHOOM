@@ -213,7 +213,13 @@ export function CustomerAgingSummaryDetailsView({
                   ))}
                 </AdminTableRow>
               ))}
-              <ReportTableTotalsRow columns={report.columns} rows={sorted} />
+              <ReportTableTotalsRow
+                columns={report.columns}
+                rows={sorted}
+                label="Total balance"
+                labelColumnKey="credit"
+                sumColumnKeys={["payment_balance"]}
+              />
             </AdminTableBody>
           </AdminDataTable>
         )}

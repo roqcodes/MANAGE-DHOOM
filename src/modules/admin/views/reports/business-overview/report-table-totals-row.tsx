@@ -15,15 +15,27 @@ export function ReportTableTotalsRow({
   columns,
   rows,
   label = "Total",
+  labelColumnKey,
+  sumColumnKeys,
   leadingSpacerCells = 0,
 }: {
   columns: ReportColumn[];
   rows: Record<string, unknown>[];
   label?: string;
+  /** When set, the label is shown in this column instead of the first column. */
+  labelColumnKey?: string;
+  /** When set, only these columns show summed values; other columns are blank. */
+  sumColumnKeys?: string[];
   /** Extra empty cells before data columns (e.g. expand toggle column). */
   leadingSpacerCells?: number;
 }) {
-  if (rows.length === 0 || !hasAggregatableColumns(columns)) return null;
+  const summableKeys = sumColumnKeys?.length ? sumColumnKeys : null;
+  const hasFooter =
+    rows.length > 0 &&
+    (summableKeys
+      ? summableKeys.some((key) => columns.some((c) => c.key === key))
+      : hasAggregatableColumns(columns));
+  if (!hasFooter) return null;
 
   const aggregates = computeColumnAggregates(columns, rows);
 
@@ -32,18 +44,26 @@ export function ReportTableTotalsRow({
       {leadingSpacerCells > 0 ? (
         <TableCell colSpan={leadingSpacerCells} className="w-8 p-2 align-middle" />
       ) : null}
-      {columns.map((col, idx) => (
-        <AdminTableCell
-          key={col.key}
-          className={cn(col.align === "right" ? "text-right tabular-nums" : undefined)}
-        >
-          {idx === 0
-            ? label
-            : columnAggregateMode(col) !== "none" && aggregates[col.key]
-              ? formatAggregateCell(col, aggregates[col.key])
-              : "—"}
-        </AdminTableCell>
-      ))}
+      {columns.map((col, idx) => {
+        const showLabel = labelColumnKey ? col.key === labelColumnKey : idx === 0;
+        const shouldSum = summableKeys
+          ? summableKeys.includes(col.key)
+          : columnAggregateMode(col) !== "none";
+        const emptyCell = summableKeys ? "" : "—";
+
+        return (
+          <AdminTableCell
+            key={col.key}
+            className={cn(col.align === "right" ? "text-right tabular-nums" : undefined)}
+          >
+            {showLabel
+              ? label
+              : shouldSum && aggregates[col.key]
+                ? formatAggregateCell(col, aggregates[col.key])
+                : emptyCell}
+          </AdminTableCell>
+        );
+      })}
     </AdminTableRow>
   );
 }
