@@ -831,7 +831,7 @@ export const VENDOR_AGING_SUMMARY_DETAILS_REPORT: ReportDefinition = {
     { key: "age_days", label: "Aging days", align: "right", format: "number" },
     { key: "bill_amount", label: "Bill amount", align: "right", format: "currency" },
     { key: "credit", label: "Credit", align: "right", format: "currency" },
-    { key: "payment_balance", label: "Payment balance", align: "right", format: "currency" },
+    { key: "payment_balance", label: "Balance due", align: "right", format: "currency" },
   ],
 };
 
@@ -850,7 +850,7 @@ export const CUSTOMER_AGING_SUMMARY_DETAILS_REPORT: ReportDefinition = {
     { key: "age_days", label: "Aging days", align: "right", format: "number" },
     { key: "invoice_amount", label: "Invoice amount", align: "right", format: "currency" },
     { key: "credit", label: "Credit", align: "right", format: "currency" },
-    { key: "payment_balance", label: "Payment balance", align: "right", format: "currency" },
+    { key: "payment_balance", label: "Balance due", align: "right", format: "currency" },
   ],
 };
 
