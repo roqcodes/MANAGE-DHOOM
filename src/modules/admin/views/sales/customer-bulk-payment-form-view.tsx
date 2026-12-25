@@ -206,8 +206,9 @@ export function CustomerBulkPaymentFormView({
   async function buildFifoLines(
     amount: number,
     excludeInvoiceIds: string[],
+    forUserId: string = userId,
   ): Promise<{ lines: PendingLine[]; remainingOpeningDue: number }> {
-    if (!effectiveStoreId || !userId) return { lines: [], remainingOpeningDue: 0 };
+    if (!effectiveStoreId || !forUserId) return { lines: [], remainingOpeningDue: 0 };
     const exclude = excludeInvoiceIds.join(",");
     const res = await adminGet<{
       allocations: Array<{
@@ -219,7 +220,7 @@ export function CustomerBulkPaymentFormView({
       }>;
       remainingOpeningDue?: number;
     }>(
-      `erp/customer-bulk-payments?view=fifo&storeId=${encodeURIComponent(effectiveStoreId)}&userId=${encodeURIComponent(userId)}&amount=${amount}&exclude=${encodeURIComponent(exclude)}`,
+      `erp/customer-bulk-payments?view=fifo&storeId=${encodeURIComponent(effectiveStoreId)}&userId=${encodeURIComponent(forUserId)}&amount=${amount}&exclude=${encodeURIComponent(exclude)}`,
     );
     const pending: PendingLine[] = [];
 
@@ -229,8 +230,8 @@ export function CustomerBulkPaymentFormView({
       pending.push({
         invoiceId,
         invoiceNumber: alloc.invoiceNumber ?? invoiceId,
-        userId,
-        customerName: customerLabel || null,
+        userId: forUserId,
+        customerName: forUserId === userId ? customerLabel || null : null,
         balanceDue: Number(alloc.balanceDue ?? alloc.amount),
         amount: alloc.amount,
         receiptRef: receiptRef.trim(),
@@ -334,6 +335,44 @@ export function CustomerBulkPaymentFormView({
     setLines((prev) => prev.filter((l) => l.invoiceId !== invoiceId));
   }
 
+  async function validateBulkOpeningByCustomer(
+    pendingLines: PendingLine[],
+  ): Promise<{ ok: true } | { ok: false; message: string }> {
+    const byUser = new Map<string, PendingLine[]>();
+    for (const line of pendingLines) {
+      const bucket = byUser.get(line.userId) ?? [];
+      bucket.push(line);
+      byUser.set(line.userId, bucket);
+    }
+
+    for (const [partyUserId, userLines] of byUser) {
+      const documentLines = userLines.filter((l) => !isUnallocatedLineId(l.invoiceId));
+      const paymentTotal = sumPaymentAmounts(userLines);
+      const reservedOpening = sumPaymentAmounts(
+        userLines.filter((l) => isUnallocatedLineId(l.invoiceId)),
+      );
+      if (reservedOpening <= 0) continue;
+
+      const { remainingOpeningDue } = await buildFifoLines(
+        reservedOpening,
+        documentLines.map((l) => l.invoiceId),
+        partyUserId,
+      );
+      const openingCheck = resolveFifoOpeningRemainder(
+        paymentTotal,
+        documentLines,
+        remainingOpeningDue,
+        0,
+        "invoice",
+      );
+      if (!openingCheck.ok) {
+        return openingCheck;
+      }
+    }
+
+    return { ok: true };
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const fifoOnlyAmount = parsePaymentAmount(lineAmount);
@@ -418,25 +457,10 @@ export function CustomerBulkPaymentFormView({
             receiptRef.trim(),
           );
         } else {
-          const reservedOpening = sumPaymentAmounts(
-            lines.filter((l) => isUnallocatedLineId(l.invoiceId)),
-          );
-          if (reservedOpening > 0) {
-            const { remainingOpeningDue } = await buildFifoLines(
-              reservedOpening,
-              documentLines.map((l) => l.invoiceId),
-            );
-            const openingCheck = resolveFifoOpeningRemainder(
-              paymentTotal,
-              documentLines,
-              remainingOpeningDue,
-              0,
-              "invoice",
-            );
-            if (!openingCheck.ok) {
-              notifyAmountIssue(openingCheck.message);
-              return;
-            }
+          const openingCheck = await validateBulkOpeningByCustomer(pendingLines);
+          if (!openingCheck.ok) {
+            notifyAmountIssue(openingCheck.message);
+            return;
           }
         }
         const res = await adminPost<{ batchId: string }>("erp/customer-bulk-payments", {

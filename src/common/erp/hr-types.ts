@@ -116,6 +116,8 @@ export interface ErpPaySlipListRow {
   basic_salary: number;
   allowance: number;
   net_salary: number;
+  /** True when salary payments (FIFO) have cleared this period's accrual. */
+  is_paid: boolean;
 }
 
 export interface ErpEmployeeOpeningBalanceListRow {
