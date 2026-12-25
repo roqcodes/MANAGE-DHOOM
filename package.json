@@ -17,7 +17,8 @@
     "test:banking": "tsx --test src/modules/admin/views/banking/banking-display.test.ts",
     "test:erp:neg-stock": "tsx --test src/lib/erp/negative-stock-costing.test.ts",
     "test:erp:purchase-net": "tsx --test src/modules/purchasing/lib/purchase-net-acquisition-allocation.test.ts",
-    "test:erp:invoice-edit": "tsx --test src/common/erp/invoice-edit-policy.test.ts"
+    "test:erp:invoice-edit": "tsx --test src/common/erp/invoice-edit-policy.test.ts",
+    "test:erp:pay-slip": "tsx --test src/modules/erp/lib/pay-slip-paid-status.test.ts src/modules/erp/lib/pay-slip-edit-validation.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

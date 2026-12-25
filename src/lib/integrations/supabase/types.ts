@@ -6771,6 +6771,18 @@ export type Database = {
         }
         Returns: Json
       }
+      update_erp_pay_slip: {
+        Args: {
+          p_actor?: string
+          p_allowance: number
+          p_basic_salary: number
+          p_days_count: number
+          p_from_date: string
+          p_payslip_id: string
+          p_to_date: string
+        }
+        Returns: undefined
+      }
       get_account_balance: { Args: { p_account_id: string }; Returns: number }
       get_account_by_code: { Args: { p_code: string }; Returns: string }
       get_addresses_for_user: { Args: { p_user_id: string }; Returns: Json }

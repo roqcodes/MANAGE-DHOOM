@@ -9,6 +9,7 @@ import {
   resolveErpStoreId,
 } from "@/modules/erp/services/store-context.service";
 import { nullIfEmptyDate } from "@/lib/format-date";
+import { validatePaySlipEditInput } from "@/modules/erp/lib/pay-slip-edit-validation";
 import { isPaySlipPaidByBalance } from "@/modules/erp/lib/pay-slip-paid-status";
 
 function paySlipPeriodOrdinal(year: number, month: number): number {
@@ -197,4 +198,47 @@ export async function generatePaySlips(input: {
   });
 
   return { createdCount: result.created_count ?? 0 };
+}
+
+export async function updatePaySlip(
+  paySlipId: string,
+  input: {
+    basicSalary: number;
+    allowance: number;
+    daysCount: number;
+    fromDate: string;
+    toDate: string;
+  },
+): Promise<void> {
+  const profile = await requireAdminOrManagerProfile();
+  const validationError = validatePaySlipEditInput({
+    basicSalary: input.basicSalary,
+    allowance: input.allowance,
+    daysCount: input.daysCount,
+    fromDate: input.fromDate,
+    toDate: input.toDate,
+  });
+  if (validationError) {
+    throw new Error(validationError);
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("update_erp_pay_slip", {
+    p_payslip_id: paySlipId,
+    p_basic_salary: input.basicSalary,
+    p_allowance: input.allowance,
+    p_days_count: input.daysCount,
+    p_from_date: input.fromDate,
+    p_to_date: input.toDate,
+    p_actor: profile.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  await logAuditEvent({
+    action: "update",
+    entityType: "pay_slip",
+    entityId: paySlipId,
+    description: "Updated pay slip amounts and period",
+  });
 }

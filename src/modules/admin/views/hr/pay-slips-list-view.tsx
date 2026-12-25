@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { Sparkles, Wallet } from "lucide-react";
+import { Pencil, Sparkles, Wallet } from "lucide-react";
 
 import type { ErpEmployeeOption, ErpPaySlipListRow } from "@/common/erp/hr-types";
 import { PAGE_SIZE } from "@/common/admin/types";
@@ -33,6 +33,7 @@ import {
   SalaryPaymentFormView,
   type SalaryPaymentPrefill,
 } from "@/modules/admin/views/hr/salary-payment-form-view";
+import { PaySlipEditModal } from "@/modules/admin/views/hr/pay-slip-edit-modal";
 
 const MONTH_OPTIONS = [
   { value: "1", label: "January" },
@@ -103,6 +104,7 @@ export function PaySlipsListView() {
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [paymentPrefill, setPaymentPrefill] = useState<SalaryPaymentPrefill | null>(null);
+  const [editRow, setEditRow] = useState<ErpPaySlipListRow | null>(null);
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [periodMonth, setPeriodMonth] = useState(() =>
     parsePeriodMonth(searchParams.get("periodMonth"), defaultPeriod.month),
@@ -323,7 +325,7 @@ export function PaySlipsListView() {
               onSort={toggleSort}
               align="right"
             />
-            <TableHead className="w-28 text-right" />
+            <TableHead className="w-44 text-right" />
           </AdminTableHeader>
           {initialLoading ? (
             <AdminDataTableRowsSkeleton rows={8} columns={9} />
@@ -352,21 +354,34 @@ export function PaySlipsListView() {
                     {formatCurrencyAmount(row.net_salary)}
                   </AdminTableCell>
                   <AdminTableCell align="right">
-                    {row.is_paid ? (
-                      <Button type="button" size="default" variant="secondary" disabled>
-                        Paid
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="default"
-                        className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                        onClick={() => handlePay(row)}
-                      >
-                        <Wallet data-icon="inline-start" />
-                        Pay
-                      </Button>
-                    )}
+                    <div className="flex justify-end gap-2">
+                      {row.is_paid ? (
+                        <Button type="button" size="default" variant="secondary" disabled>
+                          Paid
+                        </Button>
+                      ) : (
+                        <>
+                          <Button
+                            type="button"
+                            size="default"
+                            variant="outline"
+                            onClick={() => setEditRow(row)}
+                          >
+                            <Pencil data-icon="inline-start" />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            size="default"
+                            className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                            onClick={() => handlePay(row)}
+                          >
+                            <Wallet data-icon="inline-start" />
+                            Pay
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </AdminTableCell>
                 </AdminTableRow>
               ))}
@@ -382,6 +397,16 @@ export function PaySlipsListView() {
         listParams={listParams}
         pageSize={PAGE_SIZE}
       />
+
+      {editRow ? (
+        <PaySlipEditModal
+          row={editRow}
+          onClose={() => setEditRow(null)}
+          onSaved={() => {
+            void loadPaySlips();
+          }}
+        />
+      ) : null}
 
       {payModalOpen ? (
         <SalaryPaymentFormView
