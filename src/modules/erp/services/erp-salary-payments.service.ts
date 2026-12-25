@@ -181,6 +181,7 @@ export async function createSalaryPayment(input: {
   storeId: string;
   paymentDate: string;
   totalPaid: number;
+  advanceRecovery?: number;
   paymentMode?: string;
   paidThroughAccountId?: string;
   notes?: string;
@@ -196,7 +197,7 @@ export async function createSalaryPayment(input: {
     p_total_paid: input.totalPaid,
     p_payment_mode: input.paymentMode ?? "Cash",
     p_paid_through_account_id: input.paidThroughAccountId ?? null,
-    p_advance_recovery: 0,
+    p_advance_recovery: input.advanceRecovery ?? 0,
     p_notes: input.notes ?? null,
     p_bulk_payment_id: null,
     p_created_by: profile.id,

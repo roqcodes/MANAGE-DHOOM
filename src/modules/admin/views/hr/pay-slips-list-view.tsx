@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { Sparkles, Wallet } from "lucide-react";
@@ -128,7 +128,7 @@ export function PaySlipsListView() {
     );
   }, [storeId]);
 
-  useEffect(() => {
+  const loadPaySlips = useCallback(async () => {
     setLoading(true);
     const q = new URLSearchParams();
     q.set("page", String(page));
@@ -138,13 +138,20 @@ export function PaySlipsListView() {
     if (employeeId) q.set("employeeId", employeeId);
     if (debouncedSearch.trim()) q.set("search", debouncedSearch.trim());
 
-    adminGet<{ data: ErpPaySlipListRow[]; total: number }>(`erp/pay-slips?${q.toString()}`)
-      .then((res) => {
-        setRows(res.data);
-        setTotal(res.total);
-      })
-      .finally(() => setLoading(false));
+    try {
+      const res = await adminGet<{ data: ErpPaySlipListRow[]; total: number }>(
+        `erp/pay-slips?${q.toString()}`,
+      );
+      setRows(res.data);
+      setTotal(res.total);
+    } finally {
+      setLoading(false);
+    }
   }, [page, storeId, periodMonth, periodYear, employeeId, debouncedSearch]);
+
+  useEffect(() => {
+    void loadPaySlips();
+  }, [loadPaySlips]);
 
   const listParams: Record<string, string> = {
     periodMonth,
@@ -189,23 +196,9 @@ export function PaySlipsListView() {
           setGenerateError("No new pay slips generated — they may already exist for this period.");
           return;
         }
-        setLoading(true);
-        const q = new URLSearchParams();
-        q.set("page", "0");
-        q.set("periodMonth", periodMonth);
-        q.set("periodYear", periodYear);
-        if (storeId) q.set("storeId", storeId);
-        if (employeeId) q.set("employeeId", employeeId);
-        if (debouncedSearch.trim()) q.set("search", debouncedSearch.trim());
-        const listRes = await adminGet<{ data: ErpPaySlipListRow[]; total: number }>(
-          `erp/pay-slips?${q.toString()}`,
-        );
-        setRows(listRes.data);
-        setTotal(listRes.total);
+        await loadPaySlips();
       } catch (err) {
         setGenerateError(err instanceof Error ? err.message : "Generation failed");
-      } finally {
-        setLoading(false);
       }
     });
   }
@@ -359,15 +352,21 @@ export function PaySlipsListView() {
                     {formatCurrencyAmount(row.net_salary)}
                   </AdminTableCell>
                   <AdminTableCell align="right">
-                    <Button
-                      type="button"
-                      size="default"
-                      className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                      onClick={() => handlePay(row)}
-                    >
-                      <Wallet data-icon="inline-start" />
-                      Pay
-                    </Button>
+                    {row.is_paid ? (
+                      <Button type="button" size="default" variant="secondary" disabled>
+                        Paid
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="default"
+                        className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                        onClick={() => handlePay(row)}
+                      >
+                        <Wallet data-icon="inline-start" />
+                        Pay
+                      </Button>
+                    )}
                   </AdminTableCell>
                 </AdminTableRow>
               ))}
@@ -392,7 +391,10 @@ export function PaySlipsListView() {
             if (!open) closePayModal();
           }}
           prefill={paymentPrefill}
-          onSuccess={() => closePayModal()}
+          onSuccess={() => {
+            closePayModal();
+            void loadPaySlips();
+          }}
         />
       ) : null}
     </AdminPageLayout>

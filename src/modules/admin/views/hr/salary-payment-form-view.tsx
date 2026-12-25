@@ -61,13 +61,13 @@ export function SalaryPaymentFormView({
   const [paymentMode, setPaymentMode] = useState<string>(ERP_SALARY_PAYMENT_MODES[0]);
   const [accountId, setAccountId] = useState("");
   const [notes, setNotes] = useState("");
+  const [advanceRecovery, setAdvanceRecovery] = useState(0);
 
   const selectedEmployee = employees.find((e) => e.id === employeeId);
 
   useEffect(() => {
     if (prefill) {
       setEmployeeId(prefill.employeeId);
-      setAmountPaid(String(prefill.amount));
       setPaymentDate(prefill.paymentDate);
       setNotes(`Pay slip ${prefill.payslipNumber} (${prefill.periodLabel})`);
       return;
@@ -75,6 +75,19 @@ export function SalaryPaymentFormView({
     const preselected = searchParams.get("employeeId");
     if (preselected) setEmployeeId(preselected);
   }, [searchParams, prefill]);
+
+  useEffect(() => {
+    if (!prefill) {
+      setAdvanceRecovery(0);
+      return;
+    }
+    const emp = employees.find((e) => e.id === prefill.employeeId);
+    if (!emp) return;
+    const owed = Math.min(prefill.amount, emp.salary_balance);
+    const recovery = Math.min(emp.advance_balance, owed);
+    setAdvanceRecovery(recovery);
+    setAmountPaid(String(Math.max(0, owed - recovery)));
+  }, [prefill, employees]);
 
   useEffect(() => {
     const q = activeStoreId ? `?view=options&storeId=${encodeURIComponent(activeStoreId)}` : "?view=options";
@@ -145,6 +158,7 @@ startTransition(async () => {
           storeId: selectedEmployee!.store_id,
           paymentDate,
           totalPaid: amount,
+          advanceRecovery: advanceRecovery > 0 ? advanceRecovery : undefined,
           paymentMode,
           paidThroughAccountId: accountId || undefined,
           notes: notes.trim() || undefined,
@@ -182,6 +196,12 @@ startTransition(async () => {
           {formatCurrencyAmount(selectedEmployee.advance_balance)}
         </span>
       </p>
+      {advanceRecovery > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Recovering {formatCurrencyAmount(advanceRecovery)} from advance; cash shown is the net
+          payable.
+        </p>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         Any amount over the salary balance is recorded as an advance.
       </p>

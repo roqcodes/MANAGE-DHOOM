@@ -9,6 +9,11 @@ import {
   resolveErpStoreId,
 } from "@/modules/erp/services/store-context.service";
 import { nullIfEmptyDate } from "@/lib/format-date";
+import { isPaySlipPaidByBalance } from "@/modules/erp/lib/pay-slip-paid-status";
+
+function paySlipPeriodOrdinal(year: number, month: number): number {
+  return year * 100 + month;
+}
 
 type PaySlipListFilters = {
   page?: number;
@@ -95,10 +100,47 @@ export async function listPaySlips(
   const { data, error, count } = await query;
   if (error) throw new Error(error.message);
 
+  const rows = data ?? [];
+  const employeeIds = [...new Set(rows.map((row) => row.employee_id as string))];
+
+  const salaryBalanceByEmployee = new Map<string, number>();
+  if (employeeIds.length > 0) {
+    const { data: employees, error: empError } = await supabase
+      .from("erp_employees")
+      .select("id, salary_balance")
+      .in("id", employeeIds);
+    if (empError) throw new Error(empError.message);
+    for (const emp of employees ?? []) {
+      salaryBalanceByEmployee.set(emp.id, Number(emp.salary_balance ?? 0));
+    }
+  }
+
+  const futureAccrualBySlipId = new Map<string, number>();
+  if (employeeIds.length > 0) {
+    const { data: allSlips, error: slipError } = await supabase
+      .from("erp_pay_slips")
+      .select("employee_id, period_year, period_month, net_salary")
+      .in("employee_id", employeeIds);
+    if (slipError) throw new Error(slipError.message);
+
+    for (const row of rows) {
+      const ordinal = paySlipPeriodOrdinal(row.period_year, row.period_month);
+      let future = 0;
+      for (const slip of allSlips ?? []) {
+        if (slip.employee_id !== row.employee_id) continue;
+        if (paySlipPeriodOrdinal(slip.period_year, slip.period_month) <= ordinal) continue;
+        future += Number(slip.net_salary ?? 0);
+      }
+      futureAccrualBySlipId.set(row.id, future);
+    }
+  }
+
   return {
-    data: (data ?? []).map((row) => {
+    data: rows.map((row) => {
       const employee = row.erp_employees as { full_name: string } | null;
       const store = row.stores as { name: string } | null;
+      const salaryBalance = salaryBalanceByEmployee.get(row.employee_id) ?? 0;
+      const futureAccruals = futureAccrualBySlipId.get(row.id) ?? 0;
       return {
         id: row.id,
         payslip_number: row.payslip_number,
@@ -115,6 +157,7 @@ export async function listPaySlips(
         basic_salary: Number(row.basic_salary ?? 0),
         allowance: Number(row.allowance ?? 0),
         net_salary: Number(row.net_salary ?? 0),
+        is_paid: isPaySlipPaidByBalance(salaryBalance, futureAccruals),
       };
     }),
     total: count ?? 0,
